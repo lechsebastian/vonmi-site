@@ -26,7 +26,7 @@ function render(name, html, width, height, out) {
   fs.writeFileSync(src, html);
   fs.mkdirSync(path.dirname(out), { recursive: true });
   execFileSync(CHROME, [
-    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--force-device-scale-factor=1',
+    '--headless=new', '--disable-gpu', '--hide-scrollbars', '--virtual-time-budget=2000', '--force-device-scale-factor=1',
     '--default-background-color=00000000', `--window-size=${width},${height}`,
     `--screenshot=${out}`, pathToFileURL(src).href,
   ], { stdio: 'ignore' });
@@ -41,35 +41,42 @@ const spendioTile =
   `<rect x="50" y="47" width="28" height="17" rx="8.5" fill="#5F8274"/><circle cx="60" cy="55.5" r="3.5" fill="#F4F8F6"/></svg>`;
 
 const css = `
+@font-face { font-family: "Geist"; src: url("${asset('assets/fonts/Geist.woff2')}") format("woff2"); font-weight: 100 900; }
+@font-face { font-family: "Geist Mono"; src: url("${asset('assets/fonts/GeistMono.woff2')}") format("woff2"); font-weight: 100 900; }
 * { box-sizing: border-box; margin: 0; }
 html, body { width: 1200px; height: 630px; overflow: hidden; }
-body { background: #0A0C11; color: #E7EAF3; font-family: "Segoe UI", system-ui, sans-serif; position: relative; }
-.grid { position: absolute; inset: 0; opacity: .4;
-  background-image: linear-gradient(#232836 1px, transparent 1px), linear-gradient(90deg, #232836 1px, transparent 1px);
-  background-size: 48px 48px; -webkit-mask-image: radial-gradient(ellipse 80% 80% at 30% 40%, #000 20%, transparent 75%); }
-.glow { position: absolute; right: 60px; top: 60px; width: 520px; height: 520px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(139,108,255,.5), rgba(45,212,239,.16) 55%, transparent 70%); filter: blur(24px); }
+body { background: #07080C; color: #EDEFF5; font-family: "Geist", "Segoe UI", system-ui, sans-serif; position: relative; -webkit-font-smoothing: antialiased; }
+/* the site's aurora glow (no grain: it would bloat the JPG) */
+.aurora { position: absolute; inset: -20%; filter: blur(30px);
+  background:
+    radial-gradient(30% 34% at 74% 30%, rgba(139,108,255,.5), transparent 70%),
+    radial-gradient(24% 30% at 92% 70%, rgba(45,212,239,.28), transparent 70%),
+    radial-gradient(30% 30% at 14% 6%, rgba(139,108,255,.22), transparent 70%); }
+.glow { position: absolute; right: 90px; top: 70px; width: 480px; height: 480px; border-radius: 50%;
+  background: conic-gradient(from 180deg, rgba(139,108,255,.55), rgba(45,212,239,.35), rgba(139,108,255,.55)); filter: blur(70px); opacity: .5; }
 .text { position: absolute; left: 80px; top: 0; bottom: 0; width: 640px; display: flex; flex-direction: column; justify-content: center; }
-.brand { font: 700 34px/1 "Cascadia Code", Consolas, monospace; margin-bottom: 40px; }
+.brand { font: 700 34px/1 "Geist Mono", Consolas, monospace; letter-spacing: -.02em; margin-bottom: 40px; }
 .brand b { color: #2DD4EF; }
 .app { display: flex; align-items: center; gap: 22px; margin-bottom: 26px; }
 .app img, .app svg { width: 92px; height: 92px; border-radius: 22.5%; background: #fff; }
-h1 { font-size: 72px; line-height: 1.04; letter-spacing: -2px; font-weight: 700; }
-h1 span { background: linear-gradient(90deg, #8B6CFF, #2DD4EF); -webkit-background-clip: text; color: transparent; }
-p { margin-top: 24px; font-size: 30px; line-height: 1.35; color: #8A93A8; max-width: 600px; }
-.url { position: absolute; left: 80px; bottom: 44px; font: 24px "Cascadia Code", Consolas, monospace; color: #8A93A8; }
-.phone { position: absolute; right: 120px; top: 70px; width: 300px; border-radius: 44px; padding: 10px; background: #1B1F29;
-  border: 1px solid #2D3342; box-shadow: 0 40px 80px rgba(0,0,0,.6); }
-.phone img { display: block; width: 100%; border-radius: 35px; }
-.phone.back { right: 330px; top: 120px; width: 240px; transform: rotate(-8deg); opacity: .5; }
+h1 { font-size: 76px; line-height: 1.02; letter-spacing: -.045em; font-weight: 680; }
+h1 span { background: linear-gradient(90deg, #8B6CFF, #2DD4EF); -webkit-background-clip: text; color: transparent; padding-bottom: .12em; }
+p { margin-top: 24px; font-size: 30px; line-height: 1.35; color: #9097A8; max-width: 600px; }
+.url { position: absolute; left: 80px; bottom: 44px; font: 22px "Geist Mono", Consolas, monospace; color: #9097A8;
+  padding: 6px 16px; border: 1px solid rgba(255,255,255,.12); border-radius: 999px; background: rgba(255,255,255,.04); }
+.phone { position: absolute; right: 120px; top: 70px; width: 300px; border-radius: 48px; padding: 10px;
+  background: linear-gradient(160deg, #2A2F3D, #12151C 40%, #1B1F29);
+  box-shadow: 0 50px 100px -20px rgba(0,0,0,.75), 0 0 0 1px rgba(255,255,255,.08), inset 0 1px 0 rgba(255,255,255,.12); }
+.phone img { display: block; width: 100%; border-radius: 38px; }
+.phone.back { right: 330px; top: 120px; width: 240px; transform: rotate(-9deg); opacity: .5; }
 .home .text { width: 520px; }
-.home h1 { font-size: 64px; }
+.home h1 { font-size: 68px; }
 .home p { font-size: 27px; }
 .tile { position: absolute; right: 170px; top: 185px; border-radius: 58px; box-shadow: 0 40px 80px rgba(0,0,0,.6); }
 `;
 
 const page = (inner, cls = '') => `<!doctype html><html><head><meta charset="utf-8"><style>${css}</style></head>
-<body class="${cls}"><div class="grid"></div><div class="glow"></div>${inner}</body></html>`;
+<body class="${cls}"><div class="aurora"></div><div class="glow"></div>${inner}</body></html>`;
 
 const phones = (screens) =>
   `<div class="phone back"><img src="${asset(screens[1])}"></div><div class="phone"><img src="${asset(screens[0])}"></div>`;

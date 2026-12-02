@@ -99,6 +99,7 @@ function head({ lang, file, altFile, title, description, image, extra = '' }) {
 <link rel="icon" href="${rel(file, 'favicon.svg')}" type="image/svg+xml">
 <link rel="icon" href="${rel(file, 'favicon.ico')}" sizes="48x48">
 <link rel="apple-touch-icon" href="${rel(file, 'apple-touch-icon.png')}">
+<link rel="preload" href="${rel(file, 'assets/fonts/Geist.woff2')}" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="${rel(file, 'assets/style.css')}">${extra}`;
 }
 
@@ -115,7 +116,7 @@ function layout({ lang, file, title, description, body, altFile, image = `assets
 ${head({ lang, file, altFile, title, description, image, extra })}
 </head>
 <body>
-<div class="bg-grid" aria-hidden="true"></div>
+<div class="bg-aurora" aria-hidden="true"></div>
 <header class="site-header"><div class="wrap nav">
   <a class="brand" href="${home}">vonmi<b>_</b></a>
   <nav class="nav-links">
@@ -134,7 +135,7 @@ ${body}
   <span>${t.footer}</span>
   <span class="footer-links">${SOCIAL.map((s) => `<a href="${s.url}" ${ext}>${s.name}</a>`).join('<span aria-hidden="true">·</span>')}</span>
 </div></footer>
-${isHome ? rotatorScript + copyScript : ''}
+${headerScript}${isHome ? rotatorScript + copyScript + motionScript : ''}
 </body>
 </html>
 `;
@@ -186,6 +187,40 @@ document.querySelectorAll('[data-copy]').forEach((btn) => {
 });
 </script>`;
 
+// The sticky header gets a glass background once the page is scrolled.
+const headerScript = `<script>
+(() => {
+  const header = document.querySelector('.site-header');
+  const onScroll = () => header.classList.toggle('scrolled', scrollY > 8);
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+})();
+</script>`;
+
+// Fades sections in as they scroll into view and lights card borders under the cursor.
+// Without JS (or with reduced motion) everything is simply visible.
+const motionScript = `
+<script>
+(() => {
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const items = document.querySelectorAll('.reveal');
+  const show = (el) => el.classList.add('in');
+  if (still || !('IntersectionObserver' in window)) items.forEach(show);
+  else {
+    const io = new IntersectionObserver((entries) => entries.forEach((e) => {
+      if (e.isIntersecting) { show(e.target); io.unobserve(e.target); }
+    }), { rootMargin: '0px 0px -8% 0px' });
+    items.forEach((el) => io.observe(el));
+  }
+  document.querySelectorAll('.glow-card').forEach((card) => {
+    card.addEventListener('pointermove', (e) => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+      card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+  });
+})();
+</script>`;
+
 const socialButtons = (primary) =>
   SOCIAL.map(
     (s, i) => `<a class="btn${primary && i === 0 ? ' btn-primary' : ''}" href="${s.url}" ${ext}>${ICONS[s.type]}${s.name}</a>`,
@@ -202,15 +237,20 @@ for (const lang of LANGS) {
     const file = `${p}index.html`;
     const showcase = APPS.find((a) => a.screens);
     const phones = showcase
-      ? `<div class="phone-stage" aria-hidden="true">
+      ? `<div class="phone-stage reveal" aria-hidden="true">
     <div class="phone back"><img src="${rel(file, showcase.screens[1])}" alt="" width="420" height="910"></div>
     <div class="phone"><img src="${rel(file, showcase.screens[0])}" alt="" width="420" height="910"></div>
   </div>`
       : '';
+    // Announcement pill above the headline: the newest app that is already in the stores.
+    const live = APPS.find((a) => a.stores);
+    const pill = live
+      ? `<a class="pill" href="${rel(file, `${p}${live.slug}/`)}">${appIcon(live, file, 22)}<span><b>${live.name[lang]}</b> · ${t.available}</span><span class="pill-arrow" aria-hidden="true">→</span></a>`
+      : '';
     const cards = APPS.map((app) => {
       const page = rel(file, `${p}${app.slug}/`);
       const stores = app.stores ? badges(app.stores, t, file) : '';
-      return `<article class="app" style="--accent: ${app.accent}">
+      return `<article class="app glow-card reveal" style="--accent: ${app.accent}">
     <div class="app-top">
       ${appIcon(app, file, 64)}
       <div><h3><a href="${page}">${app.name[lang]}</a></h3>${status(app, t)}</div>
@@ -234,11 +274,13 @@ for (const lang of LANGS) {
       ],
     });
     write(file, layout({
-      lang, file, altFile: `${po}index.html`, title: t.homeTitle, description: t.homeDescription, extra: `\n${structured}`,
+      lang, file, altFile: `${po}index.html`, title: t.homeTitle, description: t.homeDescription,
+      // 'js' lets the CSS hide sections until they scroll in, without a flash before the script runs.
+      extra: `\n<script>document.documentElement.classList.add('js')</script>\n${structured}`,
       body: `
 <div class="wrap hero">
   <div>
-    <p class="prompt"><span>~/vonmi</span> $ flutter run <i class="caret"></i></p>
+    ${pill}
     <h1><span class="sr-only">${t.heroSr}</span><span aria-hidden="true">${t.heroHtml}</span></h1>
     <p class="lead">${t.homeLead}</p>
     <div class="actions">
@@ -251,26 +293,26 @@ for (const lang of LANGS) {
 </div>
 
 <section id="apps" class="section"><div class="wrap">
-  <p class="label">${t.appsLabel}</p>
-  <h2>${t.apps}</h2>
+  <div class="section-head reveal"><p class="label">${t.appsLabel}</p>
+  <h2>${t.apps}</h2></div>
   <div class="apps">
   ${cards}
   </div>
 </div></section>
 
 <section id="work" class="section"><div class="wrap">
-  <p class="label">${t.workLabel}</p>
+  <div class="section-head reveal"><p class="label">${t.workLabel}</p>
   <h2>${t.workTitle}</h2>
-  <p class="work-text">${t.workText}</p>
+  <p class="work-text">${t.workText}</p></div>
   <div class="offer">
-    <div class="offer-card">
+    <div class="offer-card glow-card reveal">
       <h3>${PHONE_ICON}${t.offer.mobile.title}</h3>
       <ul class="ticks">
         ${t.offer.mobile.items.map((s) => `<li>${CHECK_ICON.replace('i-check', 'tick')}${s}</li>`).join('\n        ')}
       </ul>
       <p class="offer-note"><a href="#apps">${t.offer.mobile.proof} →</a></p>
     </div>
-    <div class="offer-card offer-ai">
+    <div class="offer-card offer-ai glow-card reveal">
       <h3>${SPARK_ICON}${t.offer.ai.title}</h3>
       <ul class="uses">
         ${t.offer.ai.items.map(([h, d]) => `<li><strong>${h}</strong><span>${d}</span></li>`).join('\n        ')}
@@ -281,14 +323,14 @@ for (const lang of LANGS) {
 </div></section>
 
 <section id="process" class="section"><div class="wrap">
-  <p class="label">${t.processLabel}</p>
-  <h2>${t.processTitle}</h2>
-  <ol class="process">
+  <div class="section-head reveal"><p class="label">${t.processLabel}</p>
+  <h2>${t.processTitle}</h2></div>
+  <ol class="process reveal">
     ${t.process.map(([h, d], i) => `<li><b>${String(i + 1).padStart(2, '0')}</b><strong>${h}</strong><span>${d}</span></li>`).join('\n    ')}
   </ol>
 </div></section>
 
-<section id="contact" class="section cta"><div class="wrap">
+<section id="contact" class="section cta"><div class="wrap"><div class="cta-panel reveal">
   <p class="label">${t.contactLabel}</p>
   <h2>${t.contactTitle}</h2>
   <p>${t.contactText}</p>
@@ -297,7 +339,7 @@ for (const lang of LANGS) {
     ${socialButtons(false)}
   </div>
   <p class="mail-line">${t.orCopy} <button class="mail-copy" type="button" data-copy="${WORK_EMAIL}" data-done="${t.copied}" aria-label="${t.copyEmail}" title="${t.copyEmail}"><span class="mail-addr">${WORK_EMAIL}</span>${COPY_ICON}${CHECK_ICON}</button><span class="copy-status" role="status" aria-live="polite"></span></p>
-</div></section>`,
+</div></div></section>`,
     }));
   }
 
@@ -387,7 +429,7 @@ ${docs.map(([label, href]) => `  <li><a href="${href}">${label}<span aria-hidden
 ${head({ lang, file, altFile, title: 'vonmi · links', description: t.linksBio, image: `assets/og/home-${lang}.jpg` })}
 </head>
 <body class="lt">
-<div class="lt-glow" aria-hidden="true"></div>
+<div class="bg-aurora" aria-hidden="true"></div>
 <main class="lt-main">
   <a class="lang-switch lt-lang" href="${rel(file, altFile.replace(/index\.html$/, ''))}" hreflang="${other}" aria-label="${other === 'en' ? 'Switch to English' : 'Przełącz na polski'}">${['pl', 'en']
     .map((l) => `<span${l === lang ? ' class="on"' : ''}>${l.toUpperCase()}</span>`)
@@ -480,7 +522,7 @@ Sitemap: ${SITE}sitemap.xml
 write('404.html', `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Not found · vonmi</title><meta name="robots" content="noindex"><meta name="theme-color" content="#0A0C11"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css"></head>
-<body><div class="bg-grid" aria-hidden="true"></div>
+<body><div class="bg-aurora" aria-hidden="true"></div>
 <header class="site-header"><div class="wrap nav"><a class="brand" href="/">vonmi<b>_</b></a></div></header>
 <main><div class="wrap narrow page"><p class="prompt"><span>~/vonmi</span> $ cd page: no such file or directory</p><h1>404</h1>
 <p class="lead">This page does not exist. · Ta strona nie istnieje.</p>
